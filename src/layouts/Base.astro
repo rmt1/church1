@@ -89,6 +89,10 @@ const nav = [
           <a class="site-name" href="/">{site}</a>
         </div>
         <div class="foot-fun">
+          <p class="tally" id="views" data-gc={goatcounter}>
+            <span class="tally-label">Pilgrims so far</span>
+            <span class="odometer" aria-label="More than 15,000 visits">{'15000+'.split('').map((n) => <b>{n}</b>)}</span>
+          </p>
           <p class="badges" aria-hidden="true">
             <span>Anno Domini {new Date().getFullYear()}</span>
           </p>
@@ -133,7 +137,27 @@ const nav = [
           .then(function (d) {
             var n = String(d.count || '').replace(/\D/g, '');
             if (!n) return;
-            el.querySelector('.odometer').innerHTML = n.padStart(6, '0').split('').map(function (c) { return '<b>' + c + '</b>'; }).join('');
+            var total = parseInt(n, 10);
+            if (!(total > 0)) return;
+            var od = el.querySelector('.odometer');
+            var draw = function (v) { od.innerHTML = String(v).padStart(5, '0').split('').map(function (c) { return '<b>' + c + '</b>'; }).join(''); };
+            od.setAttribute('aria-label', total.toLocaleString('en-GB') + ' visits');
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(total); return; }
+            // roll up to the total the first time the footer comes into view
+            var rolled = false;
+            var roll = function () {
+              if (rolled) return; rolled = true;
+              var t0 = performance.now();
+              var step = function (t) {
+                var k = Math.min(1, (t - t0) / 1400);
+                draw(Math.round(total * (1 - Math.pow(1 - k, 3))));
+                if (k < 1) requestAnimationFrame(step);
+              };
+              requestAnimationFrame(step);
+            };
+            if ('IntersectionObserver' in window) {
+              new IntersectionObserver(function (es, io) { if (es[0].isIntersecting) { roll(); io.disconnect(); } }).observe(el);
+            } else { draw(total); }
           })
           .catch(function () {});
       })();
